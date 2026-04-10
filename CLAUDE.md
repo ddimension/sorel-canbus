@@ -1,72 +1,72 @@
 # sorel-canbus
 
-Python SCBI CAN-Bus Protokoll-Decoder für SOREL MTDCv5 und ähnliche Solarregler.
+Python SCBI CAN bus protocol decoder for SOREL MTDCv5 and similar solar thermal controllers.
 
-## Architektur
+## Architecture
 
 ```
 sorel_canbus/
 └── __init__.py    — SorelCanBus, ScbiId, Enums, AirInPipeDetector, DecodedMessage
 tests/
-└── test_canbus.py — 23 Tests
+└── test_canbus.py — 23 tests
 ```
 
-## SCBI Protokoll
+## SCBI Protocol
 
-SOREL CAN Bus Interface (SCBI) — 29-Bit Extended CAN IDs:
+SOREL CAN Bus Interface (SCBI) — 29-bit extended CAN IDs:
 
 ```
-CAN ID (4 Bytes little-endian):
+CAN ID (4 bytes little-endian):
   Byte 0: prog    (ScbiProg: DATALOGGER=0x80, HCC=0x85, CONTROLLER=0x0B)
   Byte 1: client
   Byte 2: func    (DlgFunc: SENSOR=1, RELAY=2, STATISTIC=6, OVERVIEW=7)
   Byte 3: prot[2:0] + msg[4:3] (ScbiMsg: REQUEST=0, RESPONSE=2, ERROR=3)
 ```
 
-### Dekodierte Nachrichtentypen
+### Decoded Message Types
 
-| Func | Payload | Dekodierung |
-|------|---------|-------------|
-| SENSOR | `[id][value_le16][type][subtype]` | Temperatur (÷10), Durchfluss, Druck |
+| Func | Payload | Decoding |
+|------|---------|----------|
+| SENSOR | `[id][value_le16][type][subtype]` | Temperature (÷10), flow, pressure |
 | RELAY | `[id][mode][value][exfunc...]` | switched (0/255), PWM (0-254) |
-| STATISTIC | `[id][value_le16]` | Wärmeleistung (W), VFS-Leistung |
-| OVERVIEW | `[flags][mode][hours_le16][kwh_le32]` | Energie-Ringpuffer (Tag/Woche/Monat/Jahr/Gesamt) |
-| HCC | (variiert) | Heizkreis-Sollwerte, Zustände, Wärmeanforderung |
+| STATISTIC | `[id][value_le16]` | Thermal power (W), VFS power |
+| OVERVIEW | `[flags][mode][hours_le16][kwh_le32]` | Energy ring buffer (day/week/month/year/total) |
+| HCC | (varies) | Heating circuit setpoints, states, heat demand |
 
-### Sensor-Overflow
-`value ≈ 3276` (0x7FEC/10) = Sensor nicht angeschlossen.
+### Sensor Overflow
+`value ≈ 3276` (0x7FEC/10) = sensor not connected.
 
-## Klassen
+## Classes
 
 ### SorelCanBus (async)
-- python-can slcan Interface (USBtin, kein Kernel-Modul)
-- USB-Hotplug-Resilienz mit Reconnect
-- `on_update(category, topic, value, details)` Callback
+- python-can slcan interface (USBtin, no kernel module)
+- USB hotplug resilience with reconnect
+- `on_update(category, topic, value, details)` callback
 - Topics: `ltdc/DLG_SENSOR/{name}`, `ltdc/DLG_RELAY/{id}/{mode}`, etc.
-- Dedupliziert unbekannte Nachrichten (erst INFO, dann DEBUG)
+- Deduplicates unknown messages (first INFO, then DEBUG)
 
 ### AirInPipeDetector
-Erkennt Luft in Warmwasserleitungen: Temperatureinbruch >10°C in 5s bei laufender Pumpe.
-- `update_warmwater(ts, temp)` — gefüttert von Sensor ID 6
-- `update_pump_pwm(value)` — gefüttert von Relay 3 (Mischerpumpe)
-- `check()` → `Optional[dict]` mit `temp_drop`, `from_temp`, `to_temp`, `pump_pwm`
-- 120s Cooldown gegen Spam
+Detects air in hot water pipes: temperature drop >10°C within 5s while pump is running.
+- `update_warmwater(ts, temp)` — fed by sensor ID 6
+- `update_pump_pwm(value)` — fed by relay 3 (mixer pump)
+- `check()` → `Optional[dict]` with `temp_drop`, `from_temp`, `to_temp`, `pump_pwm`
+- 120s cooldown to prevent spam
 
-### Bekannte Sensor-IDs (SOREL MTDCv5)
-| ID | Name | Typ |
-|----|------|-----|
-| 0 | Kaltwasser (S1) | Temperatur |
-| 1 | Zirkulation (S2) | Temperatur |
-| 6 | Warmwasser (S7) | Temperatur |
-| 7 | Durchfluss VFS (S8) | Flow |
+### Known Sensor IDs (SOREL MTDCv5)
+| ID | Name | Type |
+|----|------|------|
+| 0 | Cold water (S1) | Temperature |
+| 1 | Circulation (S2) | Temperature |
+| 6 | Hot water (S7) | Temperature |
+| 7 | Flow VFS (S8) | Flow |
 
 ## Dependencies
 - `python-can>=4.0`
 - `pyserial>=3.5`
 
-Reines Python, kein Cross-Compile.
+Pure Python, no cross-compilation needed.
 
 ## Tests
 ```bash
-python3 -m pytest tests/ -v  # 23 Tests
+python3 -m pytest tests/ -v  # 23 tests
 ```
